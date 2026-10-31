@@ -1,0 +1,50 @@
+# Contributing to dtn7-rs
+
+## Setup
+
+Besides a stable Rust toolchain, development uses:
+
+- [just](https://github.com/casey/just) to run common tasks,
+- [prek](https://github.com/j178/prek) to run formatters and linters as Git hooks,
+- optionally [uv](https://github.com/astral-sh/uv) for `just lint`, and a nightly toolchain with [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) for `just fuzz`.
+
+Install the required tools and set up the Git hooks:
+
+```sh
+cargo install --locked just prek
+prek install
+```
+
+The Git hooks run formatting checks, clippy, rustdoc, typo checks, and TOML/YAML validation before each commit.
+Before each push, they run the tests.
+
+For `just update`, install [cargo-edit](https://github.com/killercup/cargo-edit) and [Pinprick](https://github.com/starhaven-io/pinprick) with `cargo install --locked cargo-edit pinprick`.
+Pinprick needs `GITHUB_TOKEN` or a signed-in GitHub CLI (`gh auth login`).
+
+## Common tasks
+
+Run `just` to list all recipes.
+The most important ones:
+
+| Recipe                  | Purpose                                                                                                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `just fix`              | Apply clippy and rustfmt fixes in place.                                                                      |
+| `just lint`             | Check formatting, clippy and rustdoc without changing files.                                                  |
+| `just check`            | Type-check all targets.                                                                                       |
+| `just test`             | Run the unit, integration and doc tests.                                                                      |
+| `just test-integration` | Run the shell-based tests in `tests/`, which start local `dtnd` instances. They need `curl`, `jq` and `perl`. |
+| `just fuzz [seconds]`   | Run every fuzz target for the given time (default 30 s).                                                      |
+| `just prek`             | Run all prek hooks on all files.                                                                              |
+| `just update`           | Update Cargo dependencies, prek hooks and pinned GitHub Actions.                                              |
+
+Run `just update` or run its steps separately with `just update-cargo`, `just update-prek` and `just update-actions`.
+The Cargo step runs `cargo upgrade` and `cargo update` for each workspace, leaving incompatible upgrades for separate review.
+Review the diff, then run `just lint` and `just test`.
+
+The fuzz targets in `fuzz/` are a separate Cargo workspace, so a plain `cargo` command at the root skips them.
+The `check`, `clippy`, `fmt` and `update-cargo` recipes cover both workspaces.
+
+## Commit messages
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/), e.g. `fix(tcpcl): ...` or `feat!: ...`.
+The changelog is generated from them with [git-cliff](https://git-cliff.org/).
