@@ -6,7 +6,7 @@ use bp7::primary::PrimaryBlockBuilder;
 use bp7::{Bundle, CreationTimestamp, EndpointID};
 use dtn7::cla::dummy::DummyConvergenceLayer;
 use dtn7::cla::ClaSenderTask;
-use dtn7::core::bundlepack::BundlePack;
+use dtn7::core::bundlepack::{BundlePack, Constraint};
 use dtn7::core::peer::{DtnPeer, PeerAddress, PeerType};
 use dtn7::routing::epidemic::EpidemicRoutingAgent;
 use dtn7::routing::sprayandwait::SprayAndWaitRoutingAgent;
@@ -243,6 +243,28 @@ async fn deleted_bundles_are_not_accepted_again() {
     assert_eq!(dtn7::STATS.lock().dups, dups + 1);
 }
 
+/// Forwarding with metadata read before the bundle was removed must not bring it back.
+async fn removed_bundles_are_not_forwarded_from_stale_metadata() {
+    let bndl = bundle(
+        "dtn://stale-sender/app",
+        eid("dtn://stale-receiver/app"),
+        vec![payload()],
+    );
+    let bid = bndl.id();
+    dtn7::store_push_bundle(&bndl).unwrap();
+    let stale = dtn7::store_get_metadata(&bid).unwrap();
+    dtn7::store_remove(&bid).unwrap();
+
+    let _ = dtn7::core::processing::forward(stale).await;
+
+    let metadata = dtn7::store_get_metadata(&bid).unwrap();
+    assert!(
+        metadata.has_constraint(Constraint::Deleted),
+        "removed bundle is back: {:?}",
+        metadata
+    );
+}
+
 fn payload() -> CanonicalBlock {
     new_payload_block(BlockControlFlags::empty(), b"payload".to_vec())
 }
@@ -434,6 +456,7 @@ async fn processing_and_routing() {
     routing_agents_survive_bad_requests().await;
     peers_without_node_name_are_ignored().await;
     deleted_bundles_are_not_accepted_again().await;
+    removed_bundles_are_not_forwarded_from_stale_metadata().await;
     invalid_bundles_are_rejected().await;
     clockless_bundles_require_bundle_age_block().await;
     missing_primary_crc_is_rejected_only_when_strict().await;
