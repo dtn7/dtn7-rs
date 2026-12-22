@@ -405,6 +405,15 @@ pub async fn forward(mut bp: BundlePack) -> Result<()> {
         debug!("Bundle {} is already being forwarded", bpid);
         return Ok(());
     };
+    // The caller's copy may predate a removal (e.g., the janitor's snapshot taken while
+    // another forward finished); syncing it would resurrect a deleted bundle.
+    match crate::store_get_metadata(&bpid) {
+        Some(stored) if !stored.has_constraint(Constraint::Deleted) => {}
+        _ => {
+            debug!("Bundle {} was removed before forwarding, skipping", bpid);
+            return Ok(());
+        }
+    }
 
     bp.add_constraint(Constraint::ForwardPending);
     bp.remove_constraint(Constraint::DispatchPending);
